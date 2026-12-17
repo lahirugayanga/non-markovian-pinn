@@ -62,6 +62,34 @@ export function Kpi({ k, v, d, accent }) {
   );
 }
 
+export function Switch({ checked, onChange, label, disabled = false, implied = false }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
+      className={`switch ${checked ? 'on' : ''} ${implied ? 'implied' : ''}`} onClick={() => onChange(!checked)}>
+      <span className="knob" />
+    </button>
+  );
+}
+
+export function Tabs({ tabs, value, onChange }) {
+  return (
+    <nav className="tabs" aria-label="Dashboard sections">
+      {tabs.map((t) => (
+        <button type="button" key={t.id} className={`tab ${t.id === value ? 'active' : ''}`} aria-current={t.id === value ? 'page' : undefined}
+          onClick={() => onChange(t.id)}>
+          {t.label}{t.badge ? <span className="tab-badge">{t.badge}</span> : null}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** Status pill: ok / warn / bad / info, always with an icon + label (never colour alone). */
+export function Status({ kind = 'ok', children }) {
+  const icon = { ok: '✓', warn: '!', bad: '✕', info: 'i' }[kind];
+  return <span className={`status ${kind}`}><span className="status-ic" aria-hidden>{icon}</span>{children}</span>;
+}
+
 export function Legend({ items }) {
   return (
     <div className="legend">

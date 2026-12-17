@@ -1,7 +1,7 @@
 """Export research results into compact JSON for the dashboard.
 
 Usage: python3 -I scripts/prepare_data.py [path/to/markovian-pinn]
-Hardware / quantum-circuit results are intentionally NOT exported.
+Also exports the IBM Heron-r2 (ibm_quebec) witness counts used in the paper.
 """
 import csv, json, math, os, sys
 from collections import defaultdict
@@ -49,6 +49,7 @@ for R in sorted(rows):
         'R': R, 'label': rs[0]['label'], 'regime': regime(R), 'tmax': r(tmax), 'epochs': ep, 'nc': nc, 'nq': nq,
         'maxC': r(max(map(abs, dc))), 'rmseC': r(rms(dc)), 'maxF': r(max(map(abs, dF))), 'rmseF': r(rms(dF)),
         'odeMax': r(max(abs(o - e) for o, e in zip(ode, ex))),
+        'maxAbsC1Hat': float(f'{max(map(abs, pn)):.8f}'),
         'finalLoss': r(h[-1][1]), 'minLoss': r(min(l for _, l, _ in h)), 'finalRes': r(h[-1][2]),
         'ep1e5': first(1e-5), 'ep1e6': first(1e-6),
         'emap': [r(v, 3) for v in emap],
@@ -83,6 +84,22 @@ cost = list(csv.DictReader(open(os.path.join(SRC, 'com-complexity/computational_
 tr = json.load(open(os.path.join(SRC, 'results/training_results.json')))
 markov = {k: tr[k] for k in ('architecture', 'n_params', 'optimizer', 'n_iterations', 'final_loss', 'final_loss_components', 'validation', 'training_time_seconds')}
 markov['log'] = [{k: v for k, v in e.items() if k != 'time'} for e in tr['training_log']]
+
+# ---- IBM Heron-r2 witness experiment (Sec. III-B4, IV-A3): 100 time points x 3 observables x 8192 shots ----
+hwraw = defaultdict(lambda: defaultdict(dict)); jobs = {}
+for row in csv.DictReader(open(os.path.join(SRC, 'real-hardware-final/witness_quantum_counts_results.csv'))):
+    R = float(row['R']); t = float(row['t'])
+    hwraw[R][t][row['observable']] = [int(row[k]) for k in ('count_00', 'count_01', 'count_10', 'count_11')]
+    jobs[R] = row['job_id']
+hardware = []
+for R in sorted(hwraw):
+    ts = sorted(hwraw[R])
+    hardware.append({'R': R, 'job': jobs[R], 't': [r(x, 6) for x in ts],
+                     'xx': [hwraw[R][x]['xx'] for x in ts], 'yy': [hwraw[R][x]['yy'] for x in ts], 'zz': [hwraw[R][x]['zz'] for x in ts]})
+ph = os.path.join(OUT, 'hardware.json')
+json.dump({'backend': 'ibm_quebec (IBM Heron r2)', 'shots': 8192, 'layout': {'sys': 1, 'env': 2, 'anc': 3},
+           'transpile': 'optimization_level=0, SamplerV2, no readout mitigation', 'runs': hardware}, open(ph, 'w'), separators=(',', ':'))
+print(f'hardware.json: {os.path.getsize(ph)/1024:.1f} KB ({len(hardware)} coupling ratios)')
 
 out = {'cases': cases, 'seeds': seed_out, 'gaussian': gauss, 'cost': cost, 'markovian': markov}
 p = os.path.join(OUT, 'results.json')
