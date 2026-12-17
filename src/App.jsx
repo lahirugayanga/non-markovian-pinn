@@ -21,8 +21,7 @@ function useTheme() {
     else delete document.documentElement.dataset.theme;
     store.set('theme', theme);
   }, [theme]);
-  const sysDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  const dark = theme ? theme === 'dark' : sysDark;
+  const dark = theme === 'dark'; // light unless the user picked dark
   return [dark, () => setTheme(dark ? 'light' : 'dark')];
 }
 
